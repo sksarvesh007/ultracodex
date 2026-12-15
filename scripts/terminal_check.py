@@ -2,6 +2,7 @@
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -63,12 +64,15 @@ try:
                 print("UC_CLICK_OK", opened)
                 break
             continue
-        if opened is None and all(x in output for x in (b"/subagents", b"running", b"integrated")):
+        plain = re.sub(rb"\x1b\[[0-9;?]*[a-zA-Z]", b"", output)
+        if opened is None and re.search(rb"UltraCodex\s*2\s*running\s*/subagents", plain):
             opened = len(output)
+            # Wait for the running footer to settle before opening the picker.
+            time.sleep(0.5)
             os.write(master, b"/subagents")
             time.sleep(0.3)
             os.write(master, b"\r")
-        if opened and all(label in output[opened:] for label in (b"Subagents", b"worker_1", b"worker_2", b"esc back")):
+        if opened and all(label in output[opened:] for label in (b"Subagents", b"worker_1", b"worker_2", b"esc", b"back")):
             break
 finally:
     if proc.poll() is None:

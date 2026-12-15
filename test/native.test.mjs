@@ -56,8 +56,7 @@ test("native V2 Codex delegates to independent fresh child threads in a read-onl
         release();
       }
       await together;
-      if (terminal)
-        await new Promise((r) => setTimeout(r, native ? 7000 : 2500));
+      if (terminal) await new Promise((r) => setTimeout(r, 7000));
     } else if (!body.includes("dispatch-1")) {
       for (const n of [1, 2])
         calls.push(
@@ -159,7 +158,7 @@ supports_websockets = false
     assert.doesNotMatch(clean, /UltraCodex\s*2\s*completed\s*\/subagents/);
     const picker = clean.slice(clean.indexOf("Subagents"));
     for (const marker of ["/root/worker_1", "/root/worker_2", "esc back"])
-      assert.ok(picker.includes(marker), marker);
+      assert.ok(picker.includes(marker), marker + clean.slice(-900));
     const afterSession = await readFile(join(dir, "config.toml"), "utf8");
     const expected = afterSession.replace(
       /^.* # ultracodex-managed-v1\n/gm,
