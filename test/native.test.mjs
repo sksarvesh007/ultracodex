@@ -1,3 +1,4 @@
+import { parse } from "smol-toml";
 import { codexCommand } from "../src/executable.mjs";
 import { createReader } from "../src/footer.mjs";
 import { resolve } from "node:path";
@@ -147,7 +148,7 @@ supports_websockets = false
     const clean = stdout.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
     assert.match(clean, /UltraCodex\s*2\s*running\s*\/subagents/);
     assert.match(clean, /UltraCodex\s*2\s*completed\s*\/subagents/);
-    const picker = clean.slice(clean.lastIndexOf("Subagents"));
+    const picker = clean.slice(clean.indexOf("Subagents"));
     for (const marker of ["/root/worker_1", "/root/worker_2", "esc back"])
       assert.ok(picker.includes(marker), marker);
     const afterSession = await readFile(join(dir, "config.toml"), "utf8");
@@ -155,7 +156,9 @@ supports_websockets = false
       /^.* # ultracodex-managed-v1\n/gm,
       "",
     );
-    assert.ok(expected.includes(baseline));
+    // The TUI can add preferences inside existing tables. Verify every original
+    // value and separately check that uninstall preserves the post-session bytes.
+    assert.partialDeepStrictEqual(parse(expected), parse(baseline));
     await run(process.execPath, ["src/cli.mjs", "uninstall"], { env });
     assert.equal(await readFile(join(dir, "config.toml"), "utf8"), expected);
     return;

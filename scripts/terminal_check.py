@@ -39,7 +39,7 @@ try:
             os.write(master, b"/subagents")
             time.sleep(0.3)
             os.write(master, b"\r")
-        if opened and b"Subagents" in output[opened:] and b"worker_" in output[opened:]:
+        if opened and all(label in output[opened:] for label in (b"Subagents", b"worker_1", b"worker_2", b"esc back")):
             break
 finally:
     if proc.poll() is None:
