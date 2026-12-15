@@ -99,7 +99,8 @@ export function planFooter(home, dest, previous, remove = false) {
     const base = parse(text);
     const preserveStatus =
       base.tui?.status_line_provider !== undefined ||
-      base.tui?.status_line !== undefined ||
+      (base.tui?.status_line !== undefined &&
+        process.env.ULTRACODEX_ENABLE_FOOTER !== "1") ||
       base.features?.tui_extensions_statusline === false ||
       base.mcp_servers?.ultracodex !== undefined ||
       base.features?.multi_agent_v2 === false ||
