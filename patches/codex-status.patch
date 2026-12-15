@@ -519,10 +519,25 @@ index 12d97e9943c1387efafeed5cb6479fd7556cab73..721f2c06eab542add55e18c39617a584
              status_line_branch_cwd: None,
              status_line_branch_pending: false,
 diff --git a/codex-rs/tui/src/chatwidget/status_surfaces.rs b/codex-rs/tui/src/chatwidget/status_surfaces.rs
-index 4a3e08a2ece6c05a528421d3829f08f7c70a158f..2d48ae56c3c68df6d8cb6e9ca0e1099704858748 100644
+index 4a3e08a2ece6c05a528421d3829f08f7c70a158f..a56e571785c8fcd294906b613487154f63850714 100644
 --- a/codex-rs/tui/src/chatwidget/status_surfaces.rs
 +++ b/codex-rs/tui/src/chatwidget/status_surfaces.rs
-@@ -919,6 +919,7 @@ impl ChatWidget {
+@@ -209,7 +209,13 @@ impl ChatWidget {
+     }
+ 
+     fn refresh_status_line_from_selections(&mut self, selections: &StatusSurfaceSelections) {
+-        if self.refresh_provider_footer() {
++        // The native UltraCodex item has click handling in the TUI event loop.
++        // Prefer it over a display-only MCP provider when explicitly selected.
++        if !selections
++            .status_line_items
++            .contains(&StatusLineItem::UltraCodex)
++            && self.refresh_provider_footer()
++        {
+             return;
+         }
+         let enabled = !selections.status_line_items.is_empty();
+@@ -919,6 +925,7 @@ impl ChatWidget {
              StatusLineItem::EstimatedThreadCost => self
                  .status_line_thread_cost_micros()
                  .and_then(format_estimated_usd_micros),
@@ -530,7 +545,7 @@ index 4a3e08a2ece6c05a528421d3829f08f7c70a158f..2d48ae56c3c68df6d8cb6e9ca0e10997
              StatusLineItem::SessionId => self.thread_id.map(|id| id.to_string()),
              StatusLineItem::FastMode => Some(
                  self.processing_tier_display_name()
-@@ -982,6 +983,7 @@ impl ChatWidget {
+@@ -982,6 +989,7 @@ impl ChatWidget {
              StatusSurfacePreviewItem::TotalOutputTokens => StatusLineItem::TotalOutputTokens,
              StatusSurfacePreviewItem::ThreadCredits => StatusLineItem::ThreadCredits,
              StatusSurfacePreviewItem::EstimatedThreadCost => StatusLineItem::EstimatedThreadCost,

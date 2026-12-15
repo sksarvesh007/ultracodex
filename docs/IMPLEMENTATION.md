@@ -14,6 +14,23 @@ Version 0.1.0 is a local development build.
 
 Use OpenAI Codex revision 7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7. Run git apply --check with the absolute path to the patch in a clean checkout before applying it. Build with upstream tooling. Enable the workspace subagent view and select ultra-codex through the status picker in the patched build. Keep the official binary available. No installer step replaces it.
 
+### Build and activate the interactive status line
+
+The stock Codex status-line provider is display-only. To enable clicks, apply `patches/codex-status.patch` to the pinned Codex checkout and build the local package with its Rust 1.99.1 toolchain and Bazel/V8 prerequisites:
+
+```sh
+CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+git apply --check /absolute/path/to/ultracodex/patches/codex-status.patch
+git apply /absolute/path/to/ultracodex/patches/codex-status.patch
+CODEX_REPO_ROOT="$PWD" python3 scripts/build_codex_package.py \
+  --package-dir "$CODEX_HOME/packages/standalone/releases/0.177.4-ultracodex-aarch64-apple-darwin" \
+  --package-version 0.177.4 --cargo-profile dev-small
+ln -sfn "$CODEX_HOME/packages/standalone/releases/0.177.4-ultracodex-aarch64-apple-darwin" \
+  "$CODEX_HOME/packages/standalone/current"
+```
+
+Keep the existing release directory. Add `"ultra-codex"` to the existing `tui.status_line` array in `config.toml`. The patched TUI prioritizes this native item over the display-only MCP provider, so the remaining configured status items and UltraCodex appear together. The launcher symlink continues to resolve through `current`. Start a new Codex session and click the underlined UltraCodex summary to expand the live worker list. Restore the `current` symlink to the original release to roll back.
+
 ## Interactive status line
 
 The [Claude Code workflow guide](https://code.claude.com/docs/en/workflows) describes a progress line that expands into the workflow view. The Codex patch uses the native picker and keeps the host's key navigation. In a patched workspace, select the ultra-codex item. Its intended behavior is as follows.
