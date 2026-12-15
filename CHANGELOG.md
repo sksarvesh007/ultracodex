@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (GitHub preview)
+
+- Added `ultracodex open` for a separately built, patched Codex terminal. The standard Codex command stays in place.
+- Fixed mouse dispatch so clicking the running count opens Live subagents before terminal text selection captures the press.
+- Hid completed agents from the live summary and added a terminal mouse regression check.
+- Added an illustrated walkthrough and a reusable three-task review graph.
+- Verified the stock CLI test suite on Linux, macOS and Windows. The patched terminal has been exercised locally on Apple Silicon with a loopback model fixture.
+
 ## 0.1.0 (GitHub preview)
 
 - Added native Codex delegation instructions and managed installation.

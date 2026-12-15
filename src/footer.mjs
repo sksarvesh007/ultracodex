@@ -181,7 +181,7 @@ export function provider(home) {
         return {
           protocolVersion: "2025-06-18",
           capabilities: { tools: {}, resources: {} },
-          serverInfo: { name: "ultracodex", version: "0.1.0" },
+          serverInfo: { name: "ultracodex", version: "0.2.0" },
         };
       case "ping":
         return {};

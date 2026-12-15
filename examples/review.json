@@ -1,0 +1,9 @@
+{
+  "limit": 2,
+  "timeout": 300000,
+  "tasks": [
+    {"name":"behavior","role":"review","task":"Inspect the latest commit for behavioral regressions. Include file paths and evidence."},
+    {"name":"coverage","role":"testing","task":"Compare the latest commit with existing tests. Identify missing edge cases."},
+    {"name":"summary","role":"review","task":"Prioritize the findings. Pair each likely regression with a test that would expose it.","needs":["behavior","coverage"]}
+  ]
+}

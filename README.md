@@ -1,78 +1,116 @@
 # UltraCodex
 
-A community project for coordinating independent Codex agents on substantial engineering tasks. It provides a native delegation skill, a live stock Codex footer, a standalone dependency scheduler and an experimental Codex TUI patch. This is an early development build, unaffiliated with OpenAI or Anthropic.
+**Give Codex two reviewers and get one prioritized report.** Ask one agent to find regressions and another to look for missing tests. Inspect either thread while it runs, then let the lead pair each finding with a test.
 
-## Install from GitHub
+[![CI](https://github.com/sksarvesh007/ultracodex/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sksarvesh007/ultracodex/actions/workflows/ci.yml) · [Releases](https://github.com/sksarvesh007/ultracodex/releases) · [Quick start](#quick-start) · [Clickable footer](#clickable-footer) · [Repeatable workflows](#repeatable-workflows)
 
-With Git, Node 22.14+, npm and Codex CLI 0.177.4 installed, run this command to install the integration into your Codex home.
+![Illustrated native preview. Clicking UltraCodex · 2 Running opens Live subagents with two worker threads.](docs/assets/picker.gif)
 
-```sh
-npm exec --yes --package=https://github.com/sksarvesh007/ultracodex/releases/download/v0.1.0/ultracodex-workflows-0.1.0.tgz -- ultracodex install
-```
+*Illustration of the optional patched terminal on Apple Silicon. In the standard Codex CLI, type `/subagents` to inspect workers.*
 
-Use the same command with `doctor`, `update` or `uninstall` in place of `install`. For upgrades use the archive URL from the desired [release](https://github.com/sksarvesh007/ultracodex/releases). This is a preview. Only macOS arm64 has been verified locally.
+## Quick start
 
-## Local installation
-
-With Node 22.14+, npm, Git and Codex CLI 0.177.4 on PATH, run this from the project directory after npm ci.
+Use a terminal with Git, Node.js 22.14 or newer, npm and an authenticated Codex CLI on your PATH. This preview was tested with Codex CLI 0.177.4. Each worker can consume Codex usage.
 
 ```sh
-node src/cli.mjs install
+npm install --global https://github.com/sksarvesh007/ultracodex/releases/download/v0.2.0/ultracodex-workflows-0.2.0.tgz
+ultracodex install
+ultracodex doctor
 ```
 
-From a locally built npm archive, the one-command setup is `npm exec --yes --package=./ultracodex-workflows-0.1.0.tgz -- ultracodex install`. Build the archive with `npm pack`. The package has not been published to the npm registry.
+The archive comes from this project's [GitHub release](https://github.com/sksarvesh007/ultracodex/releases/tag/v0.2.0). The npm registry package named `ultracodex` is unrelated.
 
-Restart Codex and try `$ultracodex review these changes for regressions and missing tests`. The skill asks the lead to delegate independent work, collect evidence, resolve overlaps and verify changes. Use the native subagent view for inspection. The installer adds managed entries in CODEX_HOME/config.toml for native V2 delegation guidance and the local experimental MCP status provider when no settings conflict. An existing V2 setting, explicit opt-out, custom status line or matching server takes precedence. Automatic skill selection depends on Codex and the model.
-
-A stock CLI with durable V2 threads can show the following display-only footer. Completed agents disappear from it. For a clickable macOS session list, this project supports [CodexBar Agent Sessions](docs/CODEXBAR.md), a separate menu-bar app that can focus detected Codex sessions.
+Open a **new** `codex` session in a Git project. Paste this into the Codex prompt.
 
 ```text
-gpt-5.4  working  UltraCodex  2 running  /subagents
+$ultracodex Review the latest commit with two independent workers.
+One checks behavior changes. The other looks for missing tests.
+Return one ranked list with file paths, evidence and a test for each risk.
+Do not edit files.
 ```
 
-Type `/subagents` to open the worker picker. Use the arrow keys and Enter to inspect a thread. Esc dismisses the picker. CodexBar's menu-bar session list is clickable and focuses detected Codex sessions; it does not show the child-worker hierarchy or task details. The MCP provider reads local session records and displays observed counts. If the footer is already customized the installer preserves it.
+Type `/subagents` while the workers are running. Select a thread with ↑ or ↓, press Enter to inspect it and Esc to close the picker. On compatible setups the stock footer shows `UltraCodex  2 running  /subagents`. Completed workers drop out of the count.
 
-Run `node src/cli.mjs doctor`, `node src/cli.mjs update` from a newer checkout or `node src/cli.mjs uninstall`. To expose the short command, run `npm install -g .` and then use `ultracodex install`. Remove the global command with `npm uninstall -g ultracodex-workflows` after removing the skill. No public npm release has been verified. The unrelated npm package named ultracodex is outside this project.
+The skill asks the lead to delegate independent tasks, check the evidence and resolve conflicting proposals. Your model, permissions and agent limits determine what actually runs. Simple requests can stay with the lead.
 
-## Clickable terminal footer
+| What you want | Start with | How to follow progress |
+| --- | --- | --- |
+| An interactive review | `codex` then `$ultracodex` | `/subagents` and a display-only footer |
+| A clickable worker list | `ultracodex open` after the native build below | Click the underlined running count |
+| The same tasks on every review | `ultracodex run review.json --watch` | Keyboard controls and a final JSON report |
 
-Run `ultracodex open` from the project you want to work on. Enter `$ultracodex use two workers to review the latest commit for bugs and missing tests`. While workers are active, left-click the underlined **UltraCodex · 2 Running** label to open **Live subagents**. Use the arrow keys and Enter to inspect a worker. The label disappears when workers finish. Your terminal must forward mouse events. The regular `codex` command and existing sessions keep their own footer.
+## Clickable footer
 
-This requires the launcher from this checkout and a separately built binary. From a clean checkout of openai/codex at `7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7`, apply the patch and build with the upstream Rust toolchain.
+The animation shows the experimental Rust patch. The npm archive includes the launcher. Build the patched Codex executable separately. These instructions target **macOS on Apple Silicon** and leave your regular `codex` executable in place.
+
+Install the [upstream build prerequisites](https://github.com/openai/codex/blob/7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7/docs/install.md) and allow room for a large Rust build. Run the following in a directory with space for two new checkouts.
 
 ```sh
-git apply /path/to/ultracodex/patches/codex-status.patch
-cd codex-rs
-cargo build --locked --bin codex --profile dev-small --target aarch64-apple-darwin
-export UC_NATIVE_BIN="$PWD/target/aarch64-apple-darwin/dev-small/codex"
+git clone --depth 1 --branch v0.2.0 https://github.com/sksarvesh007/ultracodex.git
+git clone --filter=blob:none https://github.com/openai/codex.git codex-ultra-build
+git -C codex-ultra-build checkout --detach 7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7
+git -C codex-ultra-build apply "$PWD/ultracodex/patches/codex-status.patch"
+cd codex-ultra-build/codex-rs
+CARGO_INCREMENTAL=0 cargo build --locked --bin codex --profile dev-small --target aarch64-apple-darwin
+mkdir -p "$HOME/.local/share/ultracodex/native"
+cp target/aarch64-apple-darwin/dev-small/codex "$HOME/.local/share/ultracodex/native/codex"
 ```
 
-For persistent use on Apple Silicon, copy that executable to `~/.local/share/ultracodex/native/codex`. The launcher uses an embedded server, alternate screen and built-in status provider for this process. It prepends the interactive item to your configured items without rewriting your preferences.
+Return to the project you want to review and run `ultracodex open`. Paste the quick-start prompt. Left-click **UltraCodex · 2 Running** to open **Live subagents**. Select a worker and press Enter. The label disappears when work finishes.
 
-## Standalone graph
+The launcher starts a separate session with an embedded server, alternate screen and the native status provider. It prepends the interactive item to your configured items for that launch. Set `UC_NATIVE_BIN` to an absolute executable path to use a different build. Only use binaries you trust.
 
-Run `ultracodex run graph.json` in a Git workspace. This launches independent Codex processes and can consume account usage. Progress is JSONL on stderr. Stdout contains results and an integration review. Workers use read-only shell permissions. Review configured MCP tools and hooks before use. Run standalone from your own terminal, outside restricted parent sessions.
+## Repeatable workflows
 
-```json
-{
-  "limit": 2,
-  "timeout": 300000,
-  "tasks": [
-    {"name":"api","role":"architecture","task":"Trace public entry points"},
-    {"name":"tests","role":"testing","task":"Identify missing regression tests"},
-    {"name":"review","role":"review","task":"Compare evidence and prioritize fixes","needs":["api","tests"]}
-  ]
-}
+Run the [example review](examples/review.json) in a Git workspace from your own terminal. Read the task file before running it. The first two workers run independently. The third receives their outputs after both succeed.
+
+```sh
+curl -fL https://raw.githubusercontent.com/sksarvesh007/ultracodex/v0.2.0/examples/review.json -o review.json
+cat review.json
+ultracodex run review.json --watch
 ```
 
-The timeout is per worker in milliseconds. Native sessions use Codex's agents.max_concurrent_threads_per_session setting. The standalone graph defaults to three concurrent workers. Proposed changes are checked without application.
+In watch mode, use ↑ and ↓ to select a task, Enter to toggle details and Esc to close them. **P** pauses or resumes new starts while active workers continue. **Ctrl+X** cancels the selected worker. **Ctrl+C** cancels the graph.
 
-See the [architecture diagram](docs/ULTRACODEX_ARCHITECTURE.md), [test record](docs/TESTING.md) and [contributing guide](CONTRIBUTING.md). Only macOS arm64 has been exercised locally. Windows and Linux support are pending validation.
+For automation, omit `--watch` and capture both streams separately.
 
-The standalone package is MIT licensed. The source patch carries separate [Apache-2.0 terms](patches/LICENSE) and [upstream attribution](patches/NOTICE).
+```sh
+ultracodex run review.json > report.json 2> events.jsonl
+```
 
-### Interactive graph controls
+Each task has a unique `name`, a `role`, a `task` prompt and optional `needs` listing predecessor names. The default `limit` is three concurrent workers and `timeout` defaults to 600000 milliseconds per worker. The example uses two workers and five minutes per task.
 
-Use `ultracodex run graph.json --watch` to view an event-driven task list on a terminal. Arrow keys move the selection. Enter shows the task, thread and an output preview. Ctrl+X cancels the selected worker. Press p to stop admitting new work or resume the queue. Running processes finish normally while the queue is paused. Ctrl+C cancels the graph. This mode restores the terminal on exit and emits the final JSON report on stdout.
+Standalone workers run separate read-only `codex exec` processes. UltraCodex checks proposed Git patches without applying them. A `reviewed` state means the proposal checks ran. Inspect the report and run your own tests before accepting a change. Review your MCP servers and hooks first. Treat reports, prompts and logs as potentially sensitive.
 
-Queue pause applies only to the standalone runner. The stock Codex footer and its /subagents picker remain the interface for native sessions. The standalone report's reviewed status means the Git proposal checks ran. Always read its issues and run the project's validation before accepting a change.
+## Configuration and troubleshooting
+
+The installer manages the skill under `$CODEX_HOME/skills/ultracodex` and adds compatible settings to `config.toml`. The default home is `~/.codex`. The stock MCP provider reads local session records to derive counts. Existing V2 settings, explicit opt-outs and custom providers take precedence.
+
+| Symptom | What to check |
+| --- | --- |
+| Skill missing | Run `ultracodex doctor` with the same `CODEX_HOME`, then start a fresh session. |
+| No count | Check for active workers with `/subagents`. A custom status line can suppress the stock provider. |
+| Click does nothing | Start the patched build with `ultracodex open` and use a terminal that forwards mouse events. |
+| Missing patched executable | Check `UC_NATIVE_BIN` or the copy step in the native build. |
+| Installer reports modified files | Back up your edits and compare them with the managed files before retrying. |
+
+For switching between macOS sessions, see the separate [CodexBar integration](docs/CODEXBAR.md).
+
+## Update or remove
+
+Install the newer archive from [Releases](https://github.com/sksarvesh007/ultracodex/releases), then run `ultracodex update` and `ultracodex doctor`. Rebuild the optional binary when the patch changes.
+
+```sh
+ultracodex uninstall
+npm uninstall --global ultracodex-workflows
+```
+
+Uninstall removes managed skill files and settings. The separately built executable stays at the path you chose.
+
+## Development
+
+From a source checkout, run `npm ci`, `npm run lint` and `npm test`. The integration tests require Codex CLI and use a local model fixture. See [terminal checks](docs/TESTING.md), [architecture](docs/ULTRACODEX_ARCHITECTURE.md), [contributing](CONTRIBUTING.md), [security](SECURITY.md) and the [changelog](CHANGELOG.md). [Share the demo](docs/SHARE.md).
+
+Tried it on a different terminal? [Share a reproducible issue](https://github.com/sksarvesh007/ultracodex/issues/new/choose) with the OS, terminal and CLI versions. Remove private prompts, paths and thread IDs first.
+
+Independent community project, unaffiliated with OpenAI or Anthropic. The standalone package uses the [MIT license](LICENSE). The Codex patch carries [Apache-2.0 terms](patches/LICENSE) and [upstream attribution](patches/NOTICE).
