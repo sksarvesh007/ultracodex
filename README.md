@@ -24,13 +24,13 @@ From a locally built npm archive, the one-command setup is `npm exec --yes --pac
 
 Restart Codex and try `$ultracodex review these changes for regressions and missing tests`. The skill asks the lead to delegate independent work, collect evidence, resolve overlaps and verify changes. Use the native subagent view for inspection. The installer adds managed entries in CODEX_HOME/config.toml for native V2 delegation guidance and the local experimental MCP status provider when no settings conflict. An existing V2 setting, explicit opt-out, custom status line or matching server takes precedence. Automatic skill selection depends on Codex and the model.
 
-A stock CLI with durable V2 threads can show the following display-only footer. Completed agents disappear from it. The clickable, expandable native footer requires the experimental Codex source patch described in [Implementation](docs/IMPLEMENTATION.md).
+A stock CLI with durable V2 threads can show the following display-only footer. Completed agents disappear from it. For a clickable macOS session list, this project supports [CodexBar Agent Sessions](docs/CODEXBAR.md), a separate menu-bar app that can focus detected Codex sessions.
 
 ```text
 gpt-5.4  working  UltraCodex  2 running  /subagents
 ```
 
-Type `/subagents` to open the worker picker. Use the arrow keys and Enter to inspect a thread. Esc dismisses the picker. Mouse navigation and the Ctrl+X stop shortcut are part of the separate, unverified [Rust patch](docs/IMPLEMENTATION.md). The MCP provider reads local session records and displays observed counts. It cannot inspect ephemeral sessions. If the footer is already customized the installer preserves it.
+Type `/subagents` to open the worker picker. Use the arrow keys and Enter to inspect a thread. Esc dismisses the picker. CodexBar's menu-bar session list is clickable and focuses detected Codex sessions; it does not show the child-worker hierarchy or task details. The MCP provider reads local session records and displays observed counts. If the footer is already customized the installer preserves it.
 
 Run `node src/cli.mjs doctor`, `node src/cli.mjs update` from a newer checkout or `node src/cli.mjs uninstall`. To expose the short command, run `npm install -g .` and then use `ultracodex install`. Remove the global command with `npm uninstall -g ultracodex-workflows` after removing the skill. No public npm release has been verified. The unrelated npm package named ultracodex is outside this project.
 
