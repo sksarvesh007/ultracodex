@@ -121,7 +121,7 @@ test("native V2 Codex delegates to independent fresh child threads in a read-onl
   t.after(async () => {
     server.closeAllConnections();
     server.close();
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 6 });
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   await writeFile(
@@ -176,6 +176,7 @@ supports_websockets = false
     command.file,
     [
       ...command.args,
+      "--no-daemon",
       "exec",
       "--skip-git-repo-check",
       "--json",
