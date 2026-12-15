@@ -151,10 +151,33 @@ index 07be176080ee028cd0f44f6dc6549576898bf88c..a86dc10549bf386da505460172e907c3
 +    }
 +}
 diff --git a/codex-rs/tui/src/app/session_lifecycle.rs b/codex-rs/tui/src/app/session_lifecycle.rs
-index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..0648d25c3679f44047634309aecf14cb393d42db 100644
+index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..b470210a374ec510ba2e53f70ff3b7f9df1242c9 100644
 --- a/codex-rs/tui/src/app/session_lifecycle.rs
 +++ b/codex-rs/tui/src/app/session_lifecycle.rs
-@@ -225,7 +225,25 @@ impl App {
+@@ -207,6 +207,22 @@ impl App {
+         selected: Option<ThreadId>,
+     ) -> SelectionViewParams {
+         let mut threads = self.agents().visible_threads();
++        let live_status = self.chat_widget.ultra_codex_summary.is_some();
++        if live_status {
++            if let Some(root) = self.root_thread_id()
++                && let Some(overview) = self
++                    .threads
++                    .sidebars
++                    .get(&Some(root))
++                    .map(|pane| &pane.agents)
++            {
++                threads.retain(|(id, _)| {
++                    overview
++                        .ultra_codex_row(*id)
++                        .is_some_and(|(state, _)| state != "Completed")
++                });
++            }
++        }
+         let pending = &self.agents().pending_approvals;
+         threads.sort_by_key(|(id, _)| !pending.contains(id));
+         let mut row_ids = Vec::with_capacity(threads.len());
+@@ -225,7 +241,25 @@ impl App {
                  }
                  let name = self.thread_label(thread_id);
                  let uuid = thread_id.to_string();
@@ -180,17 +203,33 @@ index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..0648d25c3679f44047634309aecf14cb
                      name: if is_pending {
                          format!("{name} (needs approval)")
                      } else {
+@@ -247,7 +281,11 @@ impl App {
+ 
+         SelectionViewParams {
+             view_id: Some(AGENT_PICKER_VIEW_ID),
+-            title: Some("Subagents".to_string()),
++            title: Some(if live_status {
++                "Live subagents".to_string()
++            } else {
++                "Subagents".to_string()
++            }),
+             subtitle: Some(AgentNavigationState::picker_subtitle()),
+             footer_hint: Some(standard_popup_hint_line()),
+             items,
 diff --git a/codex-rs/tui/src/app/sidebar_agent_status.rs b/codex-rs/tui/src/app/sidebar_agent_status.rs
-index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..8d3b2e75cd030d67e02bc91ef41c7813f972c16b 100644
+index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..964b347d0194eb9479a91f42fc58335baaeb947f 100644
 --- a/codex-rs/tui/src/app/sidebar_agent_status.rs
 +++ b/codex-rs/tui/src/app/sidebar_agent_status.rs
-@@ -24,6 +24,32 @@ pub(super) enum State {
+@@ -24,6 +24,35 @@ pub(super) enum State {
      Unavailable,
  }
  
 +pub(super) fn summary(states: impl Iterator<Item = State>) -> Option<String> {
 +    let mut counts = [0usize; 9];
 +    for state in states {
++        if state == State::Completed {
++            continue;
++        }
 +        counts[state as usize] += 1;
 +    }
 +    let mut parts = Vec::new();
@@ -218,10 +257,10 @@ index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..8d3b2e75cd030d67e02bc91ef41c7813
      pub(super) fn active(self) -> bool {
          matches!(self, Self::Starting | Self::Running | Self::Waiting)
 diff --git a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
-index 5145cc3056c8e0dadfd2419a7570e4881cb42198..3c122b4522241a66f4f0f887750d8282b2889db5 100644
+index 5145cc3056c8e0dadfd2419a7570e4881cb42198..580f8f401698b7beea12ef48e89553a2ab67878c 100644
 --- a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
 +++ b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
-@@ -1022,3 +1022,104 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
+@@ -1022,3 +1022,112 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
      server.shutdown().await?;
      Ok(())
  }
@@ -240,9 +279,7 @@ index 5145cc3056c8e0dadfd2419a7570e4881cb42198..3c122b4522241a66f4f0f887750d8282
 +    ];
 +    assert_eq!(
 +        summary(states.into_iter()).as_deref(),
-+        Some(
-+            "UltraCodex · 1 Starting · 2 Running · 1 Waiting · 1 Failed · 1 Stopped · 1 Completed"
-+        )
++        Some("UltraCodex · 1 Starting · 2 Running · 1 Waiting · 1 Failed · 1 Stopped")
 +    );
 +}
 +
@@ -303,7 +340,9 @@ index 5145cc3056c8e0dadfd2419a7570e4881cb42198..3c122b4522241a66f4f0f887750d8282
 +    let screen = side_frame(&mut app, &mut tui, size)?;
 +    assert!(screen.contains("UltraCodex · 1 Running"), "{screen}");
 +    let picker = app.agent_picker_selection_view_params(Some(child));
++    assert_eq!(picker.title.as_deref(), Some("Live subagents"));
 +    let index = picker.initial_selected_idx.expect("selected child");
++    assert_eq!(picker.items[index].category_tag.as_deref(), Some("Running"));
 +    let stop = picker.items[index].secondary_action.as_ref().expect("stop");
 +    while events.try_recv().is_ok() {}
 +    (stop.action)(&app.app_event_tx);
@@ -324,6 +363,14 @@ index 5145cc3056c8e0dadfd2419a7570e4881cb42198..3c122b4522241a66f4f0f887750d8282
 +            .secondary_action
 +            .is_none()
 +    );
++    app.observe_sidebar_agent_event(&ServerNotification::TurnCompleted(
++        TurnCompletedNotification {
++            thread_id: child.to_string(),
++            turn: crate::app::tests::test_turn("done", TurnStatus::Completed, vec![]),
++        },
++    ));
++    let screen = side_frame(&mut app, &mut tui, size)?;
++    assert!(!screen.contains("UltraCodex"), "{screen}");
 +    Ok(())
 +}
 diff --git a/codex-rs/tui/src/app/sidebar_subagents.rs b/codex-rs/tui/src/app/sidebar_subagents.rs

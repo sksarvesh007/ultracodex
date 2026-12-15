@@ -24,7 +24,7 @@ From a locally built npm archive, the one-command setup is `npm exec --yes --pac
 
 Restart Codex and try `$ultracodex review these changes for regressions and missing tests`. The skill asks the lead to delegate independent work, collect evidence, resolve overlaps and verify changes. Use the native subagent view for inspection. The installer adds managed entries in CODEX_HOME/config.toml for native V2 delegation guidance and the local experimental MCP status provider when no settings conflict. An existing V2 setting, explicit opt-out, custom status line or matching server takes precedence. Automatic skill selection depends on Codex and the model.
 
-A stock CLI with durable V2 threads can show the following footer.
+A stock CLI with durable V2 threads can show the following display-only footer. Completed agents disappear from it. The clickable, expandable native footer requires the experimental Codex source patch described in [Implementation](docs/IMPLEMENTATION.md).
 
 ```text
 gpt-5.4  working  UltraCodex  2 running  /subagents

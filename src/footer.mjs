@@ -207,7 +207,7 @@ export function provider(home) {
             content: [
               {
                 type: "text",
-                text: "Use /subagents to inspect native workers.",
+                text: "Use /subagents to open the subagent picker and inspect a worker.",
               },
             ],
           };
@@ -222,14 +222,17 @@ export function provider(home) {
         if (params.uri !== uri) break;
         const thread =
           params._meta?.["com.openai/codex-statusline-state"]?.thread;
+        const visible = read(thread?.id).filter(
+          (state) => state !== "completed",
+        );
         const counts = new Map();
-        for (const status of read(thread?.id))
+        for (const status of visible)
           counts.set(status, (counts.get(status) ?? 0) + 1);
         const labels = [
           thread?.model?.display_name || "Codex",
           thread?.agent?.state,
         ];
-        if (counts.size) {
+        if (visible.length) {
           labels.push("UltraCodex");
           for (const [state, n] of counts)
             labels.push(state === "Reading session" ? state : n + " " + state);

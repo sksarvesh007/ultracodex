@@ -147,7 +147,7 @@ supports_websockets = false
     );
     const clean = stdout.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
     assert.match(clean, /UltraCodex\s*2\s*running\s*\/subagents/);
-    assert.match(clean, /UltraCodex\s*2\s*completed\s*\/subagents/);
+    assert.doesNotMatch(clean, /UltraCodex\s*2\s*completed\s*\/subagents/);
     const picker = clean.slice(clean.indexOf("Subagents"));
     for (const marker of ["/root/worker_1", "/root/worker_2", "esc back"])
       assert.ok(picker.includes(marker), marker);

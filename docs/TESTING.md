@@ -22,7 +22,7 @@ The status hit test passed with the extracted pointer helper and Ratatui 0.30.2.
 
 Run `UC_TUI_TEST=1 node --test test/native.test.mjs` on macOS or Linux with Python 3. The test allocates a pseudoterminal, launches unmodified Codex in a temporary home, holds two native child calls open, then releases them. It captures the rendered footer and types /subagents. On macOS arm64 this showed two running agents, two completed agents and both worker paths in the picker. The uninstall check preserved a screen-reader preference added by Codex itself. The initial terminal verification accompanied ten Node tests. Further checks are listed below. The packed npm exec lifecycle passed from a separate directory.
 
-These tests exercise the CLI with deterministic local model responses. They cannot predict the delegation choices of a live model. They do not test the Rust patch.
+These tests exercise the CLI with deterministic local model responses. They cannot predict the delegation choices of a live model. They do not test the Rust patch. The recorded terminal capture predates the change that removes completed agents from the live summary and filters them out of its expanded list; that updated native interaction has not been rerun.
 
 ## Additional checks
 

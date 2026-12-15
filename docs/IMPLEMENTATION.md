@@ -21,7 +21,8 @@ The [Claude Code workflow guide](https://code.claude.com/docs/en/workflows) desc
 | Input | Action |
 | --- | --- |
 | Hover over the underlined summary | Show pointer feedback on the painted status segment |
-| Click the summary or enter /subagents | Open Codex's subagent picker |
+| Click the underlined summary | Expand the live subagent list with each worker's name and state |
+| Enter /subagents | Open Codex's full subagent picker |
 | Arrow keys and Enter | Select and inspect a thread |
 | Ctrl+X on a confirmed active child | Request interruption through StopAgentsOverviewThread |
 | Esc | Dismiss the picker |
@@ -32,7 +33,7 @@ The picker uses observed status labels. An interruption request is distinct from
 
 src/config.mjs uses smol-toml to compare the intended merged document against the parsed result before replacing the configuration atomically. Managed entries are stored verbatim in the install manifest. Missing or edited managed lines stop removal to prevent accidental loss. Existing provider configurations and explicit opt-outs take priority. Updates reuse the manifest. The absolute Node path must remain available.
 
-src/footer.mjs implements the Codex MCP statusline resource. It locates the displayed UUIDv7 thread under sessions by creation date and incrementally reads appended JSONL on host refresh. A read processes at most 4 MiB. A new thread or truncated file resets the cache. The provider returns only the model display name, focused agent state, observed child counts and a keyboard hint. It does not return prompt text, file contents or worker messages. Results reflect recorded events and may lag pending writes. Missing records cannot prove success. The stock provider has no click or stop API.
+src/footer.mjs implements the Codex MCP statusline resource. It locates the displayed UUIDv7 thread under sessions by creation date and incrementally reads appended JSONL on host refresh. A read processes at most 4 MiB. A new thread or truncated file resets the cache. The provider returns only the model display name, focused agent state, observed non-completed child counts and a keyboard hint. It does not return prompt text, file contents or worker messages. Results reflect recorded events and may lag pending writes. Missing records cannot prove success. The stock provider has no click or stop API; click-to-expand requires the experimental native TUI patch.
 
 src/doctor.mjs probes the installed provider over stdio and starts a temporary, read-only App Server thread against an offline model endpoint. No turn is requested. This checks local startup separately from account availability.
 
