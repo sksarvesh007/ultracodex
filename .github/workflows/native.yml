@@ -1,0 +1,26 @@
+name: Native Codex integration
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ['patches/**', '.github/workflows/native.yml']
+permissions:
+  contents: read
+jobs:
+  tui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: openai/codex
+          ref: 7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7
+          path: upstream
+      - run: git -C upstream apply --check "$PWD/patches/codex-status.patch"
+      - run: git -C upstream apply "$PWD/patches/codex-status.patch"
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libssl-dev libasound2-dev libcap-dev protobuf-compiler
+      - run: cargo test --locked -p codex-tui
+        working-directory: upstream/codex-rs

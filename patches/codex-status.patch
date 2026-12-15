@@ -1,0 +1,493 @@
+diff --git a/codex-rs/tui/src/app.rs b/codex-rs/tui/src/app.rs
+index f094956fc6a9951c068288fe46ab9819caa3594d..7223308043fc9b8313f2778de4cd9c07d293cae5 100644
+--- a/codex-rs/tui/src/app.rs
++++ b/codex-rs/tui/src/app.rs
+@@ -1325,6 +1325,16 @@ impl App {
+         {
+             return Ok(AppRunControl::Continue);
+         }
++        if let TuiEvent::Mouse(press) = &event
++            && press.kind == MouseEventKind::Down(MouseButton::Left)
++            && self
++                .ultra_codex_target(*press, tui.terminal.previous_buffer())
++                .is_some()
++        {
++            self.open_agent_picker(app_server).await;
++            tui.frame_requester().schedule_frame();
++            return Ok(AppRunControl::Continue);
++        }
+         if !composer_paste && Box::pin(self.handle_sidebar_input(tui, app_server, &event)).await {
+             return Ok(AppRunControl::Continue);
+         }
+@@ -1777,6 +1787,19 @@ impl App {
+         screen_size: Size,
+         preserve_pet: bool,
+     ) -> Result<Rect> {
++        let summary = self
++            .local_settings
++            .tui
++            .status_line
++            .as_ref()
++            .filter(|items| items.iter().any(|item| item == "ultra-codex"))
++            .and_then(|_| self.root_thread_id())
++            .and_then(|root| self.threads.sidebars.get(&Some(root)))
++            .and_then(|pane| pane.agents.ultra_codex_summary());
++        if self.chat_widget.ultra_codex_summary != summary {
++            self.chat_widget.ultra_codex_summary = summary;
++            self.chat_widget.refresh_status_surfaces();
++        }
+         self.chat_widget.begin_prompt_draw();
+         self.chat_widget.bidi_layout = tui.terminal.bidi_layout;
+         self.chat_widget
+diff --git a/codex-rs/tui/src/app/link_hover.rs b/codex-rs/tui/src/app/link_hover.rs
+index 07be176080ee028cd0f44f6dc6549576898bf88c..a86dc10549bf386da505460172e907c377ea5d6e 100644
+--- a/codex-rs/tui/src/app/link_hover.rs
++++ b/codex-rs/tui/src/app/link_hover.rs
+@@ -29,6 +29,23 @@ use crate::tui::Tui;
+ use crate::tui::TuiEvent;
+ 
+ impl App {
++    pub(super) fn ultra_codex_target(&self, mouse: MouseEvent, buf: &Buffer) -> Option<Rect> {
++        if !mouse.modifiers.is_empty()
++            || !self.chat_widget.no_modal_or_popup_active()
++            || self.overlay.is_some()
++            || self.reconnect.offline
++        {
++            return None;
++        }
++        let text = self.chat_widget.ultra_codex_summary.as_deref()?;
++        ultra_codex_hit(
++            buf,
++            self.chat_widget.status_line_area(),
++            Position::new(mouse.column, mouse.row),
++            text,
++        )
++    }
++
+     pub(super) fn observe_pointer(&self, tui: &mut Tui, event: &TuiEvent) {
+         let previous = tui.link_hover.mouse;
+         let previous_position = tui.link_hover.position();
+@@ -94,6 +111,9 @@ impl App {
+         if !ordinary_input {
+             return None;
+         }
++        if let Some(area) = self.ultra_codex_target(mouse, buf) {
++            return Some(area);
++        }
+         if self.chat_widget.status_line_area().contains(point)
+             || ((passive || !self.transcript_view.is_select_mode())
+                 && self.transcript_link_at(mouse).is_some())
+@@ -271,10 +291,12 @@ impl App {
+         {
+             PointerShape::Resize
+         } else if self.chat_widget.no_modal_or_popup_active()
+-            && tui
+-                .link_hover
+-                .mouse
+-                .is_some_and(|mouse| self.transcript_link_at(mouse).is_some())
++            && tui.link_hover.mouse.is_some_and(|mouse| {
++                self.transcript_link_at(mouse).is_some()
++                    || self
++                        .ultra_codex_target(mouse, tui.terminal.previous_buffer())
++                        .is_some()
++            })
+         {
+             PointerShape::Link
+         } else {
+@@ -327,3 +349,55 @@ pub(super) fn paint_hover_foreground(area: Rect, buf: &mut Buffer) {
+         }
+     }
+ }
++
++// Match the visible underlined segment only. Never intercept adjacent status links.
++// The generated summary uses single-column labels and separators.
++fn ultra_codex_hit(buf: &Buffer, area: Rect, point: Position, summary: &str) -> Option<Rect> {
++    let area = area.intersection(buf.area);
++    if !area.contains(point) || !buf[point].modifier.contains(Modifier::UNDERLINED) {
++        return None;
++    }
++    let mut left = point.x;
++    while left > area.left()
++        && buf[(left - 1, point.y)]
++            .modifier
++            .contains(Modifier::UNDERLINED)
++    {
++        left -= 1;
++    }
++    let mut end = left;
++    for ch in summary.chars() {
++        if end >= area.right() {
++            break;
++        }
++        let cell = &buf[(end, point.y)];
++        if !cell.modifier.contains(Modifier::UNDERLINED) || !cell.symbol().starts_with(ch) {
++            break;
++        }
++        end += 1;
++    }
++    (end - left >= 10 && point.x < end).then(|| Rect::new(left, point.y, end - left, 1))
++}
++
++#[cfg(test)]
++mod ultra_codex_tests {
++    use super::*;
++    use ratatui::style::Style;
++
++    #[test]
++    fn matches_visible_status_segment_only() {
++        let area = Rect::new(0, 0, 60, 2);
++        let mut buf = Buffer::empty(area);
++        let text = "UltraCodex · 2 Running";
++        let style = Style::default().add_modifier(Modifier::UNDERLINED);
++        buf.set_string(3, 0, text, style);
++        buf.set_string(32, 0, "PR #7", style);
++        let hit = |x, y| ultra_codex_hit(&buf, area, Position::new(x, y), text);
++        assert!(hit(3, 0).is_some());
++        assert!(hit(20, 0).is_some());
++        assert!(hit(2, 0).is_none());
++        assert!(hit(32, 0).is_none());
++        assert!(hit(4, 1).is_none());
++        assert!(hit(60, 0).is_none());
++    }
++}
+diff --git a/codex-rs/tui/src/app/session_lifecycle.rs b/codex-rs/tui/src/app/session_lifecycle.rs
+index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..0648d25c3679f44047634309aecf14cb393d42db 100644
+--- a/codex-rs/tui/src/app/session_lifecycle.rs
++++ b/codex-rs/tui/src/app/session_lifecycle.rs
+@@ -225,7 +225,25 @@ impl App {
+                 }
+                 let name = self.thread_label(thread_id);
+                 let uuid = thread_id.to_string();
++                let observed = self
++                    .chat_widget
++                    .ultra_codex_summary
++                    .as_ref()
++                    .and_then(|_| self.root_thread_id())
++                    .and_then(|root| self.threads.sidebars.get(&Some(root)))
++                    .and_then(|pane| pane.agents.ultra_codex_row(thread_id));
++                let stop = observed.is_some_and(|(_, can_stop)| can_stop)
++                    && !entry.is_closed
++                    && !self.reconnect.offline;
+                 SelectionItem {
++                    category_tag: observed.map(|(label, _)| label.to_string()),
++                    secondary_action: stop.then(|| crate::bottom_pane::SelectionSecondaryAction {
++                        key: crate::key_hint::ctrl(KeyCode::Char('x')),
++                        footer_hint: "Enter inspect · Ctrl+X stop agent · Esc back".into(),
++                        action: Box::new(move |tx| {
++                            tx.send(AppEvent::StopAgentsOverviewThread { thread_id });
++                        }),
++                    }),
+                     name: if is_pending {
+                         format!("{name} (needs approval)")
+                     } else {
+diff --git a/codex-rs/tui/src/app/sidebar_agent_status.rs b/codex-rs/tui/src/app/sidebar_agent_status.rs
+index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..8d3b2e75cd030d67e02bc91ef41c7813f972c16b 100644
+--- a/codex-rs/tui/src/app/sidebar_agent_status.rs
++++ b/codex-rs/tui/src/app/sidebar_agent_status.rs
+@@ -24,6 +24,32 @@ pub(super) enum State {
+     Unavailable,
+ }
+ 
++pub(super) fn summary(states: impl Iterator<Item = State>) -> Option<String> {
++    let mut counts = [0usize; 9];
++    for state in states {
++        counts[state as usize] += 1;
++    }
++    let mut parts = Vec::new();
++    for state in [
++        State::Starting,
++        State::Running,
++        State::Waiting,
++        State::Failed,
++        State::Stopped,
++        State::Completed,
++        State::Idle,
++        State::Closed,
++        State::Unavailable,
++    ] {
++        let count = counts[state as usize];
++        if count > 0 {
++            let (_, label) = state.label();
++            parts.push(format!("{count} {label}"));
++        }
++    }
++    (!parts.is_empty()).then(|| format!("UltraCodex · {}", parts.join(" · ")))
++}
++
+ impl State {
+     pub(super) fn active(self) -> bool {
+         matches!(self, Self::Starting | Self::Running | Self::Waiting)
+diff --git a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
+index 5145cc3056c8e0dadfd2419a7570e4881cb42198..3c122b4522241a66f4f0f887750d8282b2889db5 100644
+--- a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
++++ b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
+@@ -1022,3 +1022,104 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
+     server.shutdown().await?;
+     Ok(())
+ }
++
++#[test]
++fn ultra_codex_counts_only_observed_states() {
++    assert_eq!(summary(std::iter::empty()), None);
++    let states = [
++        State::Completed,
++        State::Running,
++        State::Running,
++        State::Starting,
++        State::Waiting,
++        State::Failed,
++        State::Stopped,
++    ];
++    assert_eq!(
++        summary(states.into_iter()).as_deref(),
++        Some(
++            "UltraCodex · 1 Starting · 2 Running · 1 Waiting · 1 Failed · 1 Stopped · 1 Completed"
++        )
++    );
++}
++
++#[test]
++fn ultra_codex_stop_requires_confirmed_active_child() {
++    let id = ThreadId::new();
++    let mut overview = Overview::default();
++    overview.members.insert(id);
++    overview.states.insert(id, State::Running);
++    assert_eq!(overview.ultra_codex_row(id), Some(("Running", false)));
++    overview.confirmed_members.insert(id);
++    assert_eq!(overview.ultra_codex_row(id), Some(("Running", true)));
++    overview.states.insert(id, State::Waiting);
++    assert_eq!(overview.ultra_codex_row(id), Some(("Waiting", true)));
++    for state in [
++        State::Completed,
++        State::Stopped,
++        State::Failed,
++        State::Closed,
++    ] {
++        overview.states.insert(id, state);
++        assert_eq!(overview.ultra_codex_row(id), Some((state.label().1, false)));
++    }
++}
++
++#[tokio::test]
++async fn ultra_codex_footer_tracks_turns_and_routes_stop_to_selected_child()
++-> color_eyre::Result<()> {
++    use crate::app::owned_transcript::tests::attach_thread;
++    use crate::app::test_support::enable_side_retention;
++    use crate::app::test_support::side_frame;
++    use crate::app::tests::make_test_app_with_channels;
++    use crate::app_event::AppEvent;
++    use ratatui::layout::Size;
++
++    let (mut app, mut events, _ops) = Box::pin(make_test_app_with_channels()).await;
++    enable_side_retention(&mut app)?;
++    let root = ThreadId::new();
++    let child = ThreadId::new();
++    attach_thread(&mut app, root);
++    app.bind_task_root(root);
++    app.local_settings.tui.status_line = Some(vec!["ultra-codex".into()]);
++    app.chat_widget.local_settings.tui.status_line = app.local_settings.tui.status_line.clone();
++    let mut tui = crate::tui::test_support::make_test_tui()?;
++    tui.set_owned_screen(true)?;
++    let size = Size::new(150, 28);
++    assert!(!side_frame(&mut app, &mut tui, size)?.contains("UltraCodex"));
++    assert!(app.confirm_sidebar_agent(root, child));
++    app.upsert_agent_picker_thread(child, Some("Verifier".into()), None, false);
++    app.observe_sidebar_agent_event(&ServerNotification::ThreadStatusChanged(
++        ThreadStatusChangedNotification {
++            thread_id: child.to_string(),
++            status: ThreadStatus::Active {
++                active_flags: Vec::new(),
++            },
++        },
++    ));
++    let screen = side_frame(&mut app, &mut tui, size)?;
++    assert!(screen.contains("UltraCodex · 1 Running"), "{screen}");
++    let picker = app.agent_picker_selection_view_params(Some(child));
++    let index = picker.initial_selected_idx.expect("selected child");
++    let stop = picker.items[index].secondary_action.as_ref().expect("stop");
++    while events.try_recv().is_ok() {}
++    (stop.action)(&app.app_event_tx);
++    assert!(
++        matches!(events.try_recv(), Ok(AppEvent::StopAgentsOverviewThread {thread_id}) if thread_id == child)
++    );
++    app.observe_sidebar_agent_event(&ServerNotification::TurnCompleted(
++        TurnCompletedNotification {
++            thread_id: child.to_string(),
++            turn: crate::app::tests::test_turn("halted", TurnStatus::Interrupted, vec![]),
++        },
++    ));
++    let screen = side_frame(&mut app, &mut tui, size)?;
++    assert!(screen.contains("UltraCodex · 1 Stopped"), "{screen}");
++    let picker = app.agent_picker_selection_view_params(Some(child));
++    assert!(
++        picker.items[picker.initial_selected_idx.expect("selected child")]
++            .secondary_action
++            .is_none()
++    );
++    Ok(())
++}
+diff --git a/codex-rs/tui/src/app/sidebar_subagents.rs b/codex-rs/tui/src/app/sidebar_subagents.rs
+index da8c64efd6437e30c2414eb76522aefef363cc00..71f91bc17d451128c6e6fb59b40435b16c1979ab 100644
+--- a/codex-rs/tui/src/app/sidebar_subagents.rs
++++ b/codex-rs/tui/src/app/sidebar_subagents.rs
+@@ -42,6 +42,21 @@ pub(super) struct Overview {
+ }
+ 
+ impl Overview {
++    pub(super) fn ultra_codex_row(&self, id: ThreadId) -> Option<(&'static str, bool)> {
++        let state = self.states.get(&id)?;
++        let can_stop = self.confirmed_members.contains(&id)
++            && matches!(state, State::Running | State::Waiting);
++        Some((state.label().1, can_stop))
++    }
++
++    pub(super) fn ultra_codex_summary(&self) -> Option<String> {
++        status::summary(
++            self.members
++                .iter()
++                .filter_map(|id| self.states.get(id).copied()),
++        )
++    }
++
+     pub(super) fn observe_status(&mut self, event: &ServerNotification) {
+         status::observe(event, self);
+     }
+@@ -534,6 +549,13 @@ impl App {
+             changed |= status::observe(event, &mut tabs.agents);
+         }
+         if changed {
++            if self.chat_widget.ultra_codex_summary.is_some()
++                && self
++                    .chat_widget
++                    .active_view_is(super::agent_picker::AGENT_PICKER_VIEW_ID)
++            {
++                self.refresh_agent_picker();
++            }
+             self.chat_widget.request_redraw();
+         }
+     }
+diff --git a/codex-rs/tui/src/bottom_pane/status_line_setup.rs b/codex-rs/tui/src/bottom_pane/status_line_setup.rs
+index 12deb28fba18aae23529d250bb38a579f4905a38..bce061fd451d794e22f442dc84af3038be8119d4 100644
+--- a/codex-rs/tui/src/bottom_pane/status_line_setup.rs
++++ b/codex-rs/tui/src/bottom_pane/status_line_setup.rs
+@@ -135,6 +135,9 @@ pub(crate) enum StatusLineItem {
+     /// Estimated dollar cost attributed directly to the current enterprise thread.
+     EstimatedThreadCost,
+ 
++    /// Summarize observed subagent states for the active workspace.
++    UltraCodex,
++
+     /// Full thread UUID.
+     #[strum(to_string = "thread-id", serialize = "session-id")]
+     SessionId,
+@@ -224,6 +227,7 @@ impl StatusLineItem {
+             StatusLineItem::EstimatedThreadCost => {
+                 "Estimated current-thread cost in USD (Enterprise workspaces only; omitted when unavailable)"
+             }
++            StatusLineItem::UltraCodex => "Live workspace subagent counts (hidden without agents)",
+             StatusLineItem::SessionId => "Current thread identifier (omitted until thread starts)",
+             StatusLineItem::FastMode => "Effective processing tier for the current model",
+             StatusLineItem::Daybreak => "Whether Daybreak is enabled for this thread",
+@@ -268,6 +272,7 @@ impl StatusLineItem {
+             StatusLineItem::TotalOutputTokens => StatusSurfacePreviewItem::TotalOutputTokens,
+             StatusLineItem::ThreadCredits => StatusSurfacePreviewItem::ThreadCredits,
+             StatusLineItem::EstimatedThreadCost => StatusSurfacePreviewItem::EstimatedThreadCost,
++            StatusLineItem::UltraCodex => StatusSurfacePreviewItem::UltraCodex,
+             StatusLineItem::SessionId => StatusSurfacePreviewItem::SessionId,
+             StatusLineItem::FastMode => StatusSurfacePreviewItem::FastMode,
+             StatusLineItem::Daybreak => StatusSurfacePreviewItem::Daybreak,
+diff --git a/codex-rs/tui/src/bottom_pane/status_line_style.rs b/codex-rs/tui/src/bottom_pane/status_line_style.rs
+index e656f76d7da6ce3646533560bb312e6f70fbb8d8..3c28d83b47ce287710b65dba10eaa7cbd770f9e9 100644
+--- a/codex-rs/tui/src/bottom_pane/status_line_style.rs
++++ b/codex-rs/tui/src/bottom_pane/status_line_style.rs
+@@ -71,6 +71,7 @@ impl StatusLineAccent {
+             StatusLineItem::FiveHourLimit | StatusLineItem::WeeklyLimit => Self::Limit,
+             StatusLineItem::CodexVersion
+             | StatusLineItem::Hostname
++            | StatusLineItem::UltraCodex
+             | StatusLineItem::SessionId
+             | StatusLineItem::Profile => Self::Metadata,
+             StatusLineItem::FastMode | StatusLineItem::Daybreak | StatusLineItem::RawOutput => {
+@@ -175,7 +176,9 @@ where
+         } else {
+             style
+         };
+-        if item == StatusLineItem::PullRequestNumber {
++        if item == StatusLineItem::UltraCodex {
++            line.line.push_span(Span::styled(text, style.underlined()));
++        } else if item == StatusLineItem::PullRequestNumber {
+             line.push_span(Span::styled(text, style.underlined()), pull_request_url);
+         } else {
+             line.line.push_span(Span::styled(text, style));
+diff --git a/codex-rs/tui/src/bottom_pane/status_surface_preview.rs b/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
+index 414db2ce0ac194026a3d5d32ca2158b54c21c9c0..6573e2e290af559b9642f412b37b90bd46b21c9a 100644
+--- a/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
++++ b/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
+@@ -37,6 +37,7 @@ pub(crate) enum StatusSurfacePreviewItem {
+     TotalOutputTokens,
+     ThreadCredits,
+     EstimatedThreadCost,
++    UltraCodex,
+     SessionId,
+     FastMode,
+     Daybreak,
+@@ -77,6 +78,7 @@ impl StatusSurfacePreviewItem {
+             StatusSurfacePreviewItem::TotalOutputTokens => "0 out",
+             StatusSurfacePreviewItem::ThreadCredits => "5.2 credits",
+             StatusSurfacePreviewItem::EstimatedThreadCost => "~$1.82",
++            StatusSurfacePreviewItem::UltraCodex => "UltraCodex",
+             StatusSurfacePreviewItem::SessionId => "550e8400-e29b-41d4",
+             StatusSurfacePreviewItem::FastMode => "Fast",
+             StatusSurfacePreviewItem::Daybreak => "Daybreak off",
+@@ -117,6 +119,7 @@ impl StatusSurfacePreviewItem {
+             Self::TotalOutputTokens,
+             Self::ThreadCredits,
+             Self::EstimatedThreadCost,
++            Self::UltraCodex,
+             Self::SessionId,
+             Self::FastMode,
+             Self::Daybreak,
+diff --git a/codex-rs/tui/src/chatwidget.rs b/codex-rs/tui/src/chatwidget.rs
+index d3339953db6df981c6d1e5a5ddeed1d7945ac9c5..d31e76cabf8230a490fbcd939f8dbcc35513956b 100644
+--- a/codex-rs/tui/src/chatwidget.rs
++++ b/codex-rs/tui/src/chatwidget.rs
+@@ -850,6 +850,7 @@ pub(crate) struct ChatWidget {
+     pub(crate) terminal_title_next_refresh: Option<Instant>,
+     // Cached project-root display name keyed by cwd for status/title rendering.
+     status_line_project_root_name_cache: Option<CachedProjectRootName>,
++    pub(crate) ultra_codex_summary: Option<String>,
+     // Cached git branch name for the status line (None if unknown).
+     status_line_branch: Option<String>,
+     // CWD used to resolve the cached branch; change resets branch state.
+diff --git a/codex-rs/tui/src/chatwidget/constructor.rs b/codex-rs/tui/src/chatwidget/constructor.rs
+index 12d97e9943c1387efafeed5cb6479fd7556cab73..721f2c06eab542add55e18c39617a584831ede41 100644
+--- a/codex-rs/tui/src/chatwidget/constructor.rs
++++ b/codex-rs/tui/src/chatwidget/constructor.rs
+@@ -385,6 +385,7 @@ impl ChatWidget {
+             terminal_title_animation_origin: Instant::now(),
+             terminal_title_next_refresh: None,
+             status_line_project_root_name_cache: None,
++            ultra_codex_summary: None,
+             status_line_branch: None,
+             status_line_branch_cwd: None,
+             status_line_branch_pending: false,
+diff --git a/codex-rs/tui/src/chatwidget/status_surfaces.rs b/codex-rs/tui/src/chatwidget/status_surfaces.rs
+index 4a3e08a2ece6c05a528421d3829f08f7c70a158f..2d48ae56c3c68df6d8cb6e9ca0e1099704858748 100644
+--- a/codex-rs/tui/src/chatwidget/status_surfaces.rs
++++ b/codex-rs/tui/src/chatwidget/status_surfaces.rs
+@@ -919,6 +919,7 @@ impl ChatWidget {
+             StatusLineItem::EstimatedThreadCost => self
+                 .status_line_thread_cost_micros()
+                 .and_then(format_estimated_usd_micros),
++            StatusLineItem::UltraCodex => self.ultra_codex_summary.clone(),
+             StatusLineItem::SessionId => self.thread_id.map(|id| id.to_string()),
+             StatusLineItem::FastMode => Some(
+                 self.processing_tier_display_name()
+@@ -982,6 +983,7 @@ impl ChatWidget {
+             StatusSurfacePreviewItem::TotalOutputTokens => StatusLineItem::TotalOutputTokens,
+             StatusSurfacePreviewItem::ThreadCredits => StatusLineItem::ThreadCredits,
+             StatusSurfacePreviewItem::EstimatedThreadCost => StatusLineItem::EstimatedThreadCost,
++            StatusSurfacePreviewItem::UltraCodex => StatusLineItem::UltraCodex,
+             StatusSurfacePreviewItem::SessionId => StatusLineItem::SessionId,
+             StatusSurfacePreviewItem::FastMode => StatusLineItem::FastMode,
+             StatusSurfacePreviewItem::Daybreak => StatusLineItem::Daybreak,

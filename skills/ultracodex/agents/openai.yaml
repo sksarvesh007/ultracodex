@@ -1,0 +1,4 @@
+interface:
+  display_name: "UltraCodex"
+  short_description: "Coordinate Codex agents for multi-part engineering work"
+  default_prompt: "Use $ultracodex to delegate independent parts of this change and verify the integrated result."

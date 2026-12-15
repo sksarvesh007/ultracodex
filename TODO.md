@@ -1,0 +1,32 @@
+# UltraCodex
+- [x] Trace REA execution and document source evidence
+- [x] Trace Codex harness, permissions, events and TUI
+- [x] Map architecture and distribution options
+- [x] Implement scheduling and independent sessions
+- [x] Track lifecycle and cancellation
+- [ ] Connect status and inspection
+- [ ] Protect edits and validate combined results
+- [x] Package installer, updates, doctor and removal
+- [ ] Test runtime, UI, regressions and platform compatibility
+- [x] Document implementation and prepare community files
+- [ ] Verify public release and installation
+
+## Progress
+- [x] Confirm Claude Code dynamic workflows as the reference and inspect local CLI session discovery
+- [x] Exercise graph scheduling, direct result forwarding and failure propagation with unit tests
+- [x] Connect scheduler to real Codex threads and verify cancellation and permission inheritance
+- [x] Verify fresh V2 Codex threads and parent collection with local Responses fixtures
+- [x] Validate standalone exec cancellation and dependencies
+- [x] Add Git proposal checks and test preservation of local changes
+- [x] Test packaged install, update, doctor and removal in an isolated macOS home
+- [x] Implement experimental hover, picker navigation and stop action in upstream source
+- [ ] Verify full Rust build, status interactions and regression snapshots
+- [ ] Integrate interactive and standalone lifecycle, routing, recovery and validation
+- [ ] Verify distribution, one-command status setup and all supported platforms
+- [x] Add stock MCP status provider and verify counts and /subagents in a pseudoterminal
+- [x] Verify reversible TOML settings and isolated App Server startup in doctor
+- [x] Verify npm exec archive bootstrap outside the checkout
+- [x] Identify failed native workers from matching child and root turn records
+- [x] Add standalone event order validation, queue pause, individual cancellation and an interactive monitor
+- [x] Preserve the initial dirty path set and detect revision changes during Git proposal checks
+- [x] Migrate supported legacy manifests without replacing user edits
