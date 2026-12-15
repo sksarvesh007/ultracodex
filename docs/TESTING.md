@@ -31,3 +31,13 @@ Run `UC_FAILURE_TEST=1 node --test test/native.test.mjs` with Node 24 to induce 
 The suite now includes schema migration, CLI graph output and review events, initial dirty paths, keyboard controls, admission pause, per-task abort, duplicate thread identity, cleanup after observer failure and Windows-style executable layout discovery. That last check uses a temporary filesystem layout on macOS. Native Windows process behavior requires a Windows runner.
 
 The original local Rust build attempt exited with Cargo status 101 before compilation. All native dependency fetch retries for third_party/icu in the pinned rusty_v8 revision ended in a SecureTransport connection failure. The isolated Rust tests and the stock CLI checks cover separate execution paths.
+
+## Native mouse regression check
+
+The Apple Silicon dev-small build now passes a terminal mouse check with the local Responses fixture. Install pyte 0.8.2 for python3, build the patched CLI as in the README, then run the following from this checkout.
+
+```sh
+UC_NATIVE_BIN="$HOME/.local/share/ultracodex/native/codex" UC_TUI_TEST=1 node --test test/native.test.mjs
+```
+
+The test launches the open command, locates the running label on a virtual terminal screen, sends an SGR left click and requires the Live subagents picker with both worker names. It sends no picker shortcut. This supersedes the earlier unverified picker notes for macOS arm64. It does not verify physical terminal preferences, interrupt actions or hosted model behavior.

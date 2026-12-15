@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { openNative } from "./open.mjs";
 import { readFileSync } from "node:fs";
 import { manage, version } from "./install.mjs";
 import { monitor } from "./monitor.mjs";
@@ -9,6 +10,7 @@ import { runWorkflow } from "./workflow.mjs";
 const [action = "install", file, flag] = process.argv.slice(2);
 try {
   if (action === "version") console.log(version);
+  else if (action === "open") openNative(process.argv.slice(3));
   else if (["install", "update", "uninstall", "doctor"].includes(action))
     await manage(action);
   else if (action === "run" && file) {
@@ -58,7 +60,7 @@ try {
     if (jobs.some((j) => j.status !== "reviewed")) process.exitCode = 1;
   } else
     throw new Error(
-      "Expected install, update, uninstall, doctor, version or run <graph.json> [--watch]",
+      "Expected open [codex options], install, update, uninstall, doctor, version or run <graph.json> [--watch]",
     );
 } catch (error) {
   console.error(error.message);

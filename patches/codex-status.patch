@@ -1,11 +1,12 @@
 diff --git a/codex-rs/tui/src/app.rs b/codex-rs/tui/src/app.rs
-index f094956fc6a9951c068288fe46ab9819caa3594d..7223308043fc9b8313f2778de4cd9c07d293cae5 100644
+index f094956f..7d58b59c 100644
 --- a/codex-rs/tui/src/app.rs
 +++ b/codex-rs/tui/src/app.rs
-@@ -1325,6 +1325,16 @@ impl App {
-         {
-             return Ok(AppRunControl::Continue);
+@@ -1063,6 +1063,17 @@ impl App {
+             }
+             self.backtrack.select_exit_key = None;
          }
++        // Give the painted footer action priority over text selection.
 +        if let TuiEvent::Mouse(press) = &event
 +            && press.kind == MouseEventKind::Down(MouseButton::Left)
 +            && self
@@ -16,10 +17,10 @@ index f094956fc6a9951c068288fe46ab9819caa3594d..7223308043fc9b8313f2778de4cd9c07
 +            tui.frame_requester().schedule_frame();
 +            return Ok(AppRunControl::Continue);
 +        }
-         if !composer_paste && Box::pin(self.handle_sidebar_input(tui, app_server, &event)).await {
-             return Ok(AppRunControl::Continue);
-         }
-@@ -1777,6 +1787,19 @@ impl App {
+         if self.continue_passive_link_drag(tui, &event)?
+             || self.handle_divider_event(tui, &event).await?
+             || self.handle_rendered_selection_event(tui, &event)?
+@@ -1777,6 +1788,19 @@ impl App {
          screen_size: Size,
          preserve_pet: bool,
      ) -> Result<Rect> {
@@ -40,7 +41,7 @@ index f094956fc6a9951c068288fe46ab9819caa3594d..7223308043fc9b8313f2778de4cd9c07
          self.chat_widget.bidi_layout = tui.terminal.bidi_layout;
          self.chat_widget
 diff --git a/codex-rs/tui/src/app/link_hover.rs b/codex-rs/tui/src/app/link_hover.rs
-index 07be176080ee028cd0f44f6dc6549576898bf88c..a86dc10549bf386da505460172e907c377ea5d6e 100644
+index 07be1760..a86dc105 100644
 --- a/codex-rs/tui/src/app/link_hover.rs
 +++ b/codex-rs/tui/src/app/link_hover.rs
 @@ -29,6 +29,23 @@ use crate::tui::Tui;
@@ -151,7 +152,7 @@ index 07be176080ee028cd0f44f6dc6549576898bf88c..a86dc10549bf386da505460172e907c3
 +    }
 +}
 diff --git a/codex-rs/tui/src/app/session_lifecycle.rs b/codex-rs/tui/src/app/session_lifecycle.rs
-index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..b470210a374ec510ba2e53f70ff3b7f9df1242c9 100644
+index c5dee16c..b470210a 100644
 --- a/codex-rs/tui/src/app/session_lifecycle.rs
 +++ b/codex-rs/tui/src/app/session_lifecycle.rs
 @@ -207,6 +207,22 @@ impl App {
@@ -217,7 +218,7 @@ index c5dee16c0681cb6614dc6ef3eec8e88f38de18ce..b470210a374ec510ba2e53f70ff3b7f9
              footer_hint: Some(standard_popup_hint_line()),
              items,
 diff --git a/codex-rs/tui/src/app/sidebar_agent_status.rs b/codex-rs/tui/src/app/sidebar_agent_status.rs
-index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..964b347d0194eb9479a91f42fc58335baaeb947f 100644
+index f85e73b9..964b347d 100644
 --- a/codex-rs/tui/src/app/sidebar_agent_status.rs
 +++ b/codex-rs/tui/src/app/sidebar_agent_status.rs
 @@ -24,6 +24,35 @@ pub(super) enum State {
@@ -257,7 +258,7 @@ index f85e73b9893a5f56313e7304952d7cbdfaaffb5d..964b347d0194eb9479a91f42fc58335b
      pub(super) fn active(self) -> bool {
          matches!(self, Self::Starting | Self::Running | Self::Waiting)
 diff --git a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
-index 5145cc3056c8e0dadfd2419a7570e4881cb42198..580f8f401698b7beea12ef48e89553a2ab67878c 100644
+index 5145cc30..580f8f40 100644
 --- a/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
 +++ b/codex-rs/tui/src/app/sidebar_agent_status_tests.rs
 @@ -1022,3 +1022,112 @@ async fn opens_agent_transcript_beside_parent_and_returns_to_chooser() -> color_
@@ -374,7 +375,7 @@ index 5145cc3056c8e0dadfd2419a7570e4881cb42198..580f8f401698b7beea12ef48e89553a2
 +    Ok(())
 +}
 diff --git a/codex-rs/tui/src/app/sidebar_subagents.rs b/codex-rs/tui/src/app/sidebar_subagents.rs
-index da8c64efd6437e30c2414eb76522aefef363cc00..71f91bc17d451128c6e6fb59b40435b16c1979ab 100644
+index da8c64ef..71f91bc1 100644
 --- a/codex-rs/tui/src/app/sidebar_subagents.rs
 +++ b/codex-rs/tui/src/app/sidebar_subagents.rs
 @@ -42,6 +42,21 @@ pub(super) struct Overview {
@@ -414,7 +415,7 @@ index da8c64efd6437e30c2414eb76522aefef363cc00..71f91bc17d451128c6e6fb59b40435b1
          }
      }
 diff --git a/codex-rs/tui/src/bottom_pane/status_line_setup.rs b/codex-rs/tui/src/bottom_pane/status_line_setup.rs
-index 12deb28fba18aae23529d250bb38a579f4905a38..bce061fd451d794e22f442dc84af3038be8119d4 100644
+index 12deb28f..bce061fd 100644
 --- a/codex-rs/tui/src/bottom_pane/status_line_setup.rs
 +++ b/codex-rs/tui/src/bottom_pane/status_line_setup.rs
 @@ -135,6 +135,9 @@ pub(crate) enum StatusLineItem {
@@ -444,7 +445,7 @@ index 12deb28fba18aae23529d250bb38a579f4905a38..bce061fd451d794e22f442dc84af3038
              StatusLineItem::FastMode => StatusSurfacePreviewItem::FastMode,
              StatusLineItem::Daybreak => StatusSurfacePreviewItem::Daybreak,
 diff --git a/codex-rs/tui/src/bottom_pane/status_line_style.rs b/codex-rs/tui/src/bottom_pane/status_line_style.rs
-index e656f76d7da6ce3646533560bb312e6f70fbb8d8..3c28d83b47ce287710b65dba10eaa7cbd770f9e9 100644
+index e656f76d..3c28d83b 100644
 --- a/codex-rs/tui/src/bottom_pane/status_line_style.rs
 +++ b/codex-rs/tui/src/bottom_pane/status_line_style.rs
 @@ -71,6 +71,7 @@ impl StatusLineAccent {
@@ -467,7 +468,7 @@ index e656f76d7da6ce3646533560bb312e6f70fbb8d8..3c28d83b47ce287710b65dba10eaa7cb
          } else {
              line.line.push_span(Span::styled(text, style));
 diff --git a/codex-rs/tui/src/bottom_pane/status_surface_preview.rs b/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
-index 414db2ce0ac194026a3d5d32ca2158b54c21c9c0..6573e2e290af559b9642f412b37b90bd46b21c9a 100644
+index 414db2ce..6573e2e2 100644
 --- a/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
 +++ b/codex-rs/tui/src/bottom_pane/status_surface_preview.rs
 @@ -37,6 +37,7 @@ pub(crate) enum StatusSurfacePreviewItem {
@@ -495,7 +496,7 @@ index 414db2ce0ac194026a3d5d32ca2158b54c21c9c0..6573e2e290af559b9642f412b37b90bd
              Self::FastMode,
              Self::Daybreak,
 diff --git a/codex-rs/tui/src/chatwidget.rs b/codex-rs/tui/src/chatwidget.rs
-index d3339953db6df981c6d1e5a5ddeed1d7945ac9c5..d31e76cabf8230a490fbcd939f8dbcc35513956b 100644
+index d3339953..d31e76ca 100644
 --- a/codex-rs/tui/src/chatwidget.rs
 +++ b/codex-rs/tui/src/chatwidget.rs
 @@ -850,6 +850,7 @@ pub(crate) struct ChatWidget {
@@ -507,7 +508,7 @@ index d3339953db6df981c6d1e5a5ddeed1d7945ac9c5..d31e76cabf8230a490fbcd939f8dbcc3
      status_line_branch: Option<String>,
      // CWD used to resolve the cached branch; change resets branch state.
 diff --git a/codex-rs/tui/src/chatwidget/constructor.rs b/codex-rs/tui/src/chatwidget/constructor.rs
-index 12d97e9943c1387efafeed5cb6479fd7556cab73..721f2c06eab542add55e18c39617a584831ede41 100644
+index 12d97e99..721f2c06 100644
 --- a/codex-rs/tui/src/chatwidget/constructor.rs
 +++ b/codex-rs/tui/src/chatwidget/constructor.rs
 @@ -385,6 +385,7 @@ impl ChatWidget {
@@ -519,7 +520,7 @@ index 12d97e9943c1387efafeed5cb6479fd7556cab73..721f2c06eab542add55e18c39617a584
              status_line_branch_cwd: None,
              status_line_branch_pending: false,
 diff --git a/codex-rs/tui/src/chatwidget/status_surfaces.rs b/codex-rs/tui/src/chatwidget/status_surfaces.rs
-index 4a3e08a2ece6c05a528421d3829f08f7c70a158f..a56e571785c8fcd294906b613487154f63850714 100644
+index 4a3e08a2..a56e5717 100644
 --- a/codex-rs/tui/src/chatwidget/status_surfaces.rs
 +++ b/codex-rs/tui/src/chatwidget/status_surfaces.rs
 @@ -209,7 +209,13 @@ impl ChatWidget {

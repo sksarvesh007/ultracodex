@@ -34,6 +34,21 @@ Type `/subagents` to open the worker picker. Use the arrow keys and Enter to ins
 
 Run `node src/cli.mjs doctor`, `node src/cli.mjs update` from a newer checkout or `node src/cli.mjs uninstall`. To expose the short command, run `npm install -g .` and then use `ultracodex install`. Remove the global command with `npm uninstall -g ultracodex-workflows` after removing the skill. No public npm release has been verified. The unrelated npm package named ultracodex is outside this project.
 
+## Clickable terminal footer
+
+Run `ultracodex open` from the project you want to work on. Enter `$ultracodex use two workers to review the latest commit for bugs and missing tests`. While workers are active, left-click the underlined **UltraCodex · 2 Running** label to open **Live subagents**. Use the arrow keys and Enter to inspect a worker. The label disappears when workers finish. Your terminal must forward mouse events. The regular `codex` command and existing sessions keep their own footer.
+
+This requires the launcher from this checkout and a separately built binary. From a clean checkout of openai/codex at `7d22c4b5f26de9ad4dfd0bc0c852686df2ca58d7`, apply the patch and build with the upstream Rust toolchain.
+
+```sh
+git apply /path/to/ultracodex/patches/codex-status.patch
+cd codex-rs
+cargo build --locked --bin codex --profile dev-small --target aarch64-apple-darwin
+export UC_NATIVE_BIN="$PWD/target/aarch64-apple-darwin/dev-small/codex"
+```
+
+For persistent use on Apple Silicon, copy that executable to `~/.local/share/ultracodex/native/codex`. The launcher uses an embedded server, alternate screen and built-in status provider for this process. It prepends the interactive item to your configured items without rewriting your preferences.
+
 ## Standalone graph
 
 Run `ultracodex run graph.json` in a Git workspace. This launches independent Codex processes and can consume account usage. Progress is JSONL on stderr. Stdout contains results and an integration review. Workers use read-only shell permissions. Review configured MCP tools and hooks before use. Run standalone from your own terminal, outside restricted parent sessions.

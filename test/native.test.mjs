@@ -12,12 +12,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 test("native V2 Codex delegates to independent fresh child threads in a read-only turn", async (t) => {
+  const native = process.env.UC_NATIVE_BIN;
   const fail = process.env.UC_FAILURE_TEST === "1";
   const terminal = process.env.UC_TUI_TEST === "1";
   const dir = await mkdtemp(join(tmpdir(), "uc-native-"));
   const env = {
     PATH: process.env.PATH,
     HOME: dir,
+    ...(native
+      ? { UC_NATIVE_BIN: native, PYTHONPATH: process.env.PYTHONPATH }
+      : {}),
     CODEX_HOME: dir,
     SYSTEMROOT: process.env.SYSTEMROOT,
   };
@@ -52,7 +56,8 @@ test("native V2 Codex delegates to independent fresh child threads in a read-onl
         release();
       }
       await together;
-      if (terminal) await new Promise((r) => setTimeout(r, 2500));
+      if (terminal)
+        await new Promise((r) => setTimeout(r, native ? 7000 : 2500));
     } else if (!body.includes("dispatch-1")) {
       for (const n of [1, 2])
         calls.push(
@@ -146,6 +151,10 @@ supports_websockets = false
       { env, cwd: dir, timeout: 26000 },
     );
     const clean = stdout.replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, "");
+    if (native) {
+      assert.ok(clean.includes("UC_CLICK_OK"), clean.slice(-750));
+      return;
+    }
     assert.match(clean, /UltraCodex\s*2\s*running\s*\/subagents/);
     assert.doesNotMatch(clean, /UltraCodex\s*2\s*completed\s*\/subagents/);
     const picker = clean.slice(clean.indexOf("Subagents"));
