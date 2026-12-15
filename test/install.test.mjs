@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 
 test("installer preserves config, extra files and modified skills", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "uc-install-"));
-  t.after(() => rm(home, { recursive: true, force: true }));
+  t.after(() => rm(home, { recursive: true, force: true, maxRetries: 6 }));
   const cmd = (action, code = 0) => {
     const p = spawnSync(process.execPath, ["src/cli.mjs", action], {
       env: { ...process.env, CODEX_HOME: home },
@@ -48,7 +48,7 @@ test("installer preserves config, extra files and modified skills", async (t) =>
 
 test("upgrade recognizes schema one, migrates scripts and preserves unknown schemas", async (t) => {
   const home = await mkdtemp(join(tmpdir(), "uc-legacy-"));
-  t.after(() => rm(home, { recursive: true, force: true }));
+  t.after(() => rm(home, { recursive: true, force: true, maxRetries: 6 }));
   const run = (action) =>
     spawnSync(process.execPath, ["src/cli.mjs", action], {
       env: { ...process.env, CODEX_HOME: home },

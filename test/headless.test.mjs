@@ -54,7 +54,7 @@ test(
     t.after(async () => {
       server.closeAllConnections();
       server.close();
-      await rm(home, { recursive: true, force: true });
+      await rm(home, { recursive: true, force: true, maxRetries: 6 });
     });
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     await writeFile(
